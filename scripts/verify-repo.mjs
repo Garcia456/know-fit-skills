@@ -502,12 +502,182 @@ export function validateManifests(repoRoot) {
   return { ok: errors.length === 0, errors };
 }
 
+export function validateDshPlugin(repoRoot) {
+  const errors = [];
+  const pkgDir = resolve(repoRoot, 'packages', 'dsh-plugin');
+  const pkgPath = resolve(pkgDir, 'package.json');
+  const pkg = readJsonFile(pkgPath, 'packages/dsh-plugin/package.json', errors);
+
+  if (pkg) {
+    if (!isPlainObject(pkg)) {
+      errors.push('packages/dsh-plugin/package.json: root must be a JSON object');
+    } else {
+      if (pkg.name !== '@know-fit/dsh-plugin') {
+        errors.push('packages/dsh-plugin/package.json: "name" must be "@know-fit/dsh-plugin"');
+      }
+      if (typeof pkg.version !== 'string' || !SEMVER_RE.test(pkg.version)) {
+        errors.push('packages/dsh-plugin/package.json: "version" must be a valid semver string');
+      }
+      if (!isPlainObject(pkg.engines) || typeof pkg.engines.dsh !== 'string' || !pkg.engines.dsh.trim()) {
+        errors.push('packages/dsh-plugin/package.json: "engines.dsh" must be a non-empty SemVer range');
+      }
+      if (!isPlainObject(pkg.dsh)) {
+        errors.push('packages/dsh-plugin/package.json: "dsh" manifest object is required');
+      } else {
+        if (
+          !isPlainObject(pkg.dsh.bundle) ||
+          (typeof pkg.dsh.bundle.patch !== 'string' && !Array.isArray(pkg.dsh.bundle.patch))
+        ) {
+          errors.push('packages/dsh-plugin/package.json: "dsh.bundle.patch" is required');
+        } else {
+          validatePathRefs(pkgDir, pkg.dsh.bundle.patch, 'packages/dsh-plugin/package.json dsh.bundle.patch', errors);
+        }
+        if (!isPlainObject(pkg.dsh.client) || pkg.dsh.client.platform !== 'web') {
+          errors.push('packages/dsh-plugin/package.json: "dsh.client.platform" must be "web"');
+        }
+      }
+      if (!isPlainObject(pkg.exports)) {
+        errors.push('packages/dsh-plugin/package.json: "exports" is required');
+      } else {
+        const mainExport = pkg.exports['.'];
+        const clientExport = pkg.exports['./client'];
+        const mainTarget =
+          typeof mainExport === 'string'
+            ? mainExport
+            : isPlainObject(mainExport)
+              ? mainExport.import ?? mainExport.default
+              : null;
+        const clientTarget =
+          typeof clientExport === 'string'
+            ? clientExport
+            : isPlainObject(clientExport)
+              ? clientExport.default ?? clientExport.import
+              : null;
+        if (typeof mainTarget !== 'string' || !existsSync(resolve(pkgDir, mainTarget))) {
+          errors.push('packages/dsh-plugin/package.json: exports["."] built artifact missing; run "pnpm build"');
+        }
+        if (typeof clientTarget !== 'string' || !existsSync(resolve(pkgDir, clientTarget))) {
+          errors.push('packages/dsh-plugin/package.json: exports["./client"] built artifact missing; run "pnpm build"');
+        } else {
+          const clientText = readFileSync(resolve(pkgDir, clientTarget), 'utf8');
+          if (!clientText.includes('window.__ModuleLoader__.load(') || !clientText.includes('@know-fit/dsh-plugin')) {
+            errors.push('packages/dsh-plugin: client bundle missing DSH __ModuleLoader__ registration envelope');
+          }
+        }
+      }
+    }
+  }
+
+  const patchPath = resolve(pkgDir, 'cordis.patch.yml');
+  if (!existsSync(patchPath)) {
+    errors.push(`packages/dsh-plugin/cordis.patch.yml: file not found (${patchPath})`);
+  } else {
+    try {
+      const rawPatch = readFileSync(patchPath, 'utf8');
+      const parsedPatch = parseYaml(rawPatch, {
+        customTags: [
+          {
+            tag: 'tag:yaml.org,2002:js',
+            resolve: (str) => str,
+          },
+        ],
+      });
+      if (!Array.isArray(parsedPatch) || parsedPatch.length === 0) {
+        errors.push('packages/dsh-plugin/cordis.patch.yml: must be a non-empty YAML array');
+      } else {
+        const insertedRows = parsedPatch.flatMap((entry) =>
+          isPlainObject(entry) && Array.isArray(entry.insert) ? entry.insert : [],
+        );
+        const hasHostRow = insertedRows.some(
+          (row) => isPlainObject(row) && row.name === '@know-fit/dsh-plugin',
+        );
+        if (!hasHostRow) {
+          errors.push('packages/dsh-plugin/cordis.patch.yml: must insert a "@know-fit/dsh-plugin" row');
+        }
+        const mcpRow = insertedRows.find(
+          (row) => isPlainObject(row) && row.name === '@deepseek-ai/dsh-mcp-client',
+        );
+        if (!mcpRow) {
+          errors.push('packages/dsh-plugin/cordis.patch.yml: must include an optional "@deepseek-ai/dsh-mcp-client" row');
+        } else {
+          if (!isPlainObject(mcpRow.config) || mcpRow.config.transport !== 'streamable-http') {
+            errors.push('packages/dsh-plugin/cordis.patch.yml: mcp row must configure transport "streamable-http"');
+          }
+          if (mcpRow.disabled === undefined) {
+            errors.push('packages/dsh-plugin/cordis.patch.yml: mcp row must define a "disabled" guard when KNOWFIT_MCP_URL is unset');
+          }
+        }
+      }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      errors.push(`packages/dsh-plugin/cordis.patch.yml: invalid YAML (${detail})`);
+    }
+  }
+
+  const indexPath = resolve(repoRoot, 'adapters', 'dsh', 'plugin-index.json');
+  const indexData = readJsonFile(indexPath, 'adapters/dsh/plugin-index.json', errors);
+  if (indexData) {
+    if (!isPlainObject(indexData)) {
+      errors.push('adapters/dsh/plugin-index.json: root must be a JSON object');
+    } else {
+      if (indexData.format !== 1) {
+        errors.push('adapters/dsh/plugin-index.json: "format" must be 1');
+      }
+      if (!isPlainObject(indexData.title) || typeof indexData.title.en !== 'string' || !indexData.title.en.trim()) {
+        errors.push('adapters/dsh/plugin-index.json: "title.en" must be a non-empty string');
+      }
+      if (!Array.isArray(indexData.plugins) || indexData.plugins.length === 0) {
+        errors.push('adapters/dsh/plugin-index.json: "plugins" must be a non-empty array');
+      } else {
+        const entry = indexData.plugins.find((p) => isPlainObject(p) && p.name === '@know-fit/dsh-plugin');
+        if (!entry) {
+          errors.push('adapters/dsh/plugin-index.json: must list "@know-fit/dsh-plugin"');
+        } else {
+          if (!Array.isArray(entry.versions) || entry.versions.length === 0) {
+            errors.push('adapters/dsh/plugin-index.json: "@know-fit/dsh-plugin" must declare at least one version');
+          } else {
+            for (const [idx, ver] of entry.versions.entries()) {
+              if (!isPlainObject(ver) || typeof ver.version !== 'string' || !SEMVER_RE.test(ver.version)) {
+                errors.push(`adapters/dsh/plugin-index.json: versions[${idx}].version must be valid semver`);
+              }
+              if (
+                !isPlainObject(ver) ||
+                typeof ver.publishTimestamp !== 'number' ||
+                !Number.isInteger(ver.publishTimestamp) ||
+                ver.publishTimestamp < 0
+              ) {
+                errors.push(`adapters/dsh/plugin-index.json: versions[${idx}].publishTimestamp must be a non-negative integer`);
+              }
+              if (
+                !isPlainObject(ver) ||
+                !isPlainObject(ver.source) ||
+                (ver.source.type !== 'npm' && ver.source.type !== 'git')
+              ) {
+                errors.push(`adapters/dsh/plugin-index.json: versions[${idx}].source.type must be "npm" or "git"`);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return { ok: errors.length === 0, errors };
+}
+
 export function verifyRepository(repoRoot) {
   const sync = validateSkillSync(repoRoot);
   const skills = validateAllSkills(repoRoot);
   const rootPlugin = validateRootPlugin(repoRoot);
   const manifests = validateManifests(repoRoot);
-  const errors = [...sync.errors, ...skills.errors, ...rootPlugin.errors, ...manifests.errors];
+  const dshPlugin = validateDshPlugin(repoRoot);
+  const errors = [
+    ...sync.errors,
+    ...skills.errors,
+    ...rootPlugin.errors,
+    ...manifests.errors,
+    ...dshPlugin.errors,
+  ];
 
   return {
     ok: errors.length === 0,
@@ -517,6 +687,7 @@ export function verifyRepository(repoRoot) {
       skills: skills.ok,
       rootPlugin: rootPlugin.ok,
       manifests: manifests.ok,
+      dshPlugin: dshPlugin.ok,
     },
     skills: skills.skills,
   };

@@ -1,0 +1,12 @@
+- insert:
+    - id: knowfit
+      name: '@know-fit/dsh-plugin'
+    - id: knowfit-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      disabled: !!js '!process.env.KNOWFIT_MCP_URL || !process.env.KNOWFIT_MCP_URL.trim()'
+      config:
+        serverName: knowfit
+        transport: streamable-http
+        url: !!js 'process.env.KNOWFIT_MCP_URL'
+        headers: !!js "process.env.KNOWFIT_MCP_TOKEN ? { Authorization: 'Bearer ' + process.env.KNOWFIT_MCP_TOKEN } : {}"
+        failOnStartupError: false

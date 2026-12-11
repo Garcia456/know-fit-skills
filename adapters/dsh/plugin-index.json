@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "title": {
+    "en": "Know-Fit DSH Plugin Index",
+    "zh": "Know-Fit DSH 插件索引"
+  },
+  "description": {
+    "en": "Official static DeepSeek Harness plugin market index for Know-Fit strength-training tools and Web UI.",
+    "zh": "Know-Fit 力量训练工具与 Web 可视化插件的 DeepSeek Harness 静态市场索引。"
+  },
+  "metadata": {
+    "categories": {
+      "fitness": {
+        "title": {
+          "en": "Fitness & Training",
+          "zh": "健身与力量训练"
+        }
+      }
+    },
+    "labels": {
+      "local-first": {
+        "title": {
+          "en": "Local-First",
+          "zh": "本地优先"
+        }
+      },
+      "web-ui": {
+        "title": {
+          "en": "Web UI",
+          "zh": "可视化面板"
+        }
+      }
+    },
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "@know-fit/dsh-plugin",
+      "title": {
+        "en": "Know-Fit Strength Training",
+        "zh": "Know-Fit 力量训练插件"
+      },
+      "description": {
+        "en": "Deterministic strength-training logging, 20-region muscle heatmap, session assessment, local Markdown/JSON storage, and optional remote knowledge MCP integration for DeepSeek Harness.",
+        "zh": "面向 DeepSeek Harness 的确定性力量训练记录、20 区肌肉热力图、单次训练多信号评估、本地 Markdown/JSON 存储与可选远程健身知识库 MCP 接入。"
+      },
+      "author": "Garcia456",
+      "homepage": "https://github.com/Garcia456/know-fit-skills",
+      "repository": {
+        "url": "https://github.com/Garcia456/know-fit-skills",
+        "directory": "packages/dsh-plugin"
+      },
+      "metadata": {
+        "category": "fitness",
+        "keywords": [
+          "fitness",
+          "strength-training",
+          "workout-log",
+          "muscle-heatmap",
+          "know-fit"
+        ],
+        "labels": [
+          "local-first",
+          "web-ui"
+        ],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1796976000,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0 <0.3.0"
+          }
+        }
+      ]
+    }
+  ]
+}

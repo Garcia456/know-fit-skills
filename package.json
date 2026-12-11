@@ -11,7 +11,7 @@
     "knowfit": "./dist/knowfit.mjs"
   },
   "scripts": {
-    "build": "pnpm --filter @know-fit/core build",
+    "build": "pnpm --filter @know-fit/core build && pnpm --filter @know-fit/dsh-plugin build",
     "typecheck": "tsc -p tsconfig.json --noEmit && pnpm -r typecheck",
     "lint": "eslint .",
     "validate": "node scripts/verify-repo.mjs",

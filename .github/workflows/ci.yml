@@ -35,3 +35,15 @@ jobs:
           node "$SKILL_CLI" assess --dir "$DATA_DIR" --session "$SESSION_ID"
           node "$SKILL_CLI" nudge --dir "$DATA_DIR" --date 2026-12-11
           rm -rf "$SMOKE_PROJECT" "$DATA_DIR"
+      - name: DeepSeek Harness dual-half plugin artifact smoke test
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const client = fs.readFileSync("packages/dsh-plugin/dist/client.js", "utf8");
+            let entry = null;
+            new Function("window", client)({ __ModuleLoader__: { load(e) { entry = e; } } });
+            if (!entry || entry.id !== "@know-fit/dsh-plugin") process.exit(1);
+            const css = entry.meta && entry.meta().stylesheets && entry.meta().stylesheets["client/styles.css"].text();
+            if (!css || !css.includes(".kf-root")) process.exit(1);
+            console.log("DSH client bundle verified:", entry.id, "bytes:", client.length);
+          '
