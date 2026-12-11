@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "know-fit",
+  "version": "0.1.0",
+  "description": "Deterministic local strength-training log, volume/e1RM/hard-set analytics, weekly/monthly review skills, and remote fitness knowledge MCP integration.",
+  "author": {
+    "name": "Garcia456",
+    "url": "https://github.com/Garcia456"
+  },
+  "homepage": "https://github.com/Garcia456/know-fit-skills",
+  "repository": "https://github.com/Garcia456/know-fit-skills",
+  "license": "MIT",
+  "keywords": [
+    "fitness",
+    "strength-training",
+    "workout-log",
+    "agent-skills",
+    "mcp"
+  ],
+  "extensions": {
+    "know-fit": {
+      "defaultDataDir": "~/know-fit-data",
+      "env": [
+        "KNOWFIT_DATA_DIR",
+        "KNOWFIT_MCP_URL",
+        "KNOWFIT_MCP_TOKEN"
+      ]
+    }
+  }
+}

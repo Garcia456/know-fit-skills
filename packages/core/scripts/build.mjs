@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import process from 'node:process';
@@ -9,6 +9,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(here, '..');
 const repoRoot = resolve(pkgRoot, '..', '..');
 const outfile = resolve(repoRoot, 'dist', 'knowfit.mjs');
+const skillTargets = [
+  resolve(repoRoot, 'skills', 'know-fit', 'scripts', 'knowfit.mjs'),
+  resolve(repoRoot, 'skills', 'know-fit-review', 'scripts', 'knowfit.mjs'),
+];
 const require = createRequire(import.meta.url);
 const yamlEsmEntry = resolve(dirname(require.resolve('yaml/package.json')), 'browser', 'index.js');
 
@@ -21,7 +25,7 @@ await build({
   platform: 'node',
   target: 'node22',
   format: 'esm',
-  minify: false,
+  minify: true,
   sourcemap: false,
   legalComments: 'none',
   alias: {
@@ -34,4 +38,12 @@ await build({
 
 if (process.platform !== 'win32') {
   chmodSync(outfile, 0o755);
+}
+
+for (const target of skillTargets) {
+  mkdirSync(dirname(target), { recursive: true });
+  copyFileSync(outfile, target);
+  if (process.platform !== 'win32') {
+    chmodSync(target, 0o755);
+  }
 }

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "know-fit-knowledge": {
+      "type": "http",
+      "url": "${KNOWFIT_MCP_URL}",
+      "headers": {
+        "Authorization": "Bearer ${KNOWFIT_MCP_TOKEN}"
+      }
+    }
+  }
+}
