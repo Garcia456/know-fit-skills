@@ -1,5 +1,7 @@
 node_modules/
 .pnpm-store/
+dist/
+packages/*/dist/
 coverage/
 *.log
 .DS_Store
