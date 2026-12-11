@@ -12,10 +12,11 @@
   },
   "scripts": {
     "build": "pnpm --filter @know-fit/core build",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "tsc -p tsconfig.json --noEmit && pnpm -r typecheck",
     "lint": "eslint .",
+    "validate": "node scripts/verify-repo.mjs",
     "test": "vitest run",
-    "verify": "pnpm typecheck && pnpm lint && pnpm test"
+    "verify": "pnpm typecheck && pnpm lint && pnpm validate && pnpm test"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",

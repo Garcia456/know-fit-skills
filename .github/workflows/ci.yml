@@ -19,17 +19,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm verify
-      - name: Offline single-file CLI smoke test
+      - name: Offline single-file CLI and installed skill smoke test
         run: |
-          SMOKE_DIR=$(mktemp -d)
+          SMOKE_PROJECT=$(mktemp -d)
           DATA_DIR=$(mktemp -d)
-          cp dist/knowfit.mjs "$SMOKE_DIR/knowfit.mjs"
-          node "$SMOKE_DIR/knowfit.mjs" init --dir "$DATA_DIR"
-          node "$SMOKE_DIR/knowfit.mjs" profile set --dir "$DATA_DIR" --json '{"goal":"增肌","weight_kg":75,"default_rpe":8}'
-          node "$SMOKE_DIR/knowfit.mjs" normalize --names '平板卧推,哑铃划船,飞鸟'
-          LOG_OUT=$(node "$SMOKE_DIR/knowfit.mjs" workout log --dir "$DATA_DIR" --json '{"date":"2026-12-10","split_label":"推日","exercises":[{"raw_name":"平板卧推","sets":[{"weight_kg":80,"reps":8,"set_type":"working"},{"weight_kg":80,"reps":8,"set_type":"working"}]}]}')
+          node adapters/install.mjs --target all --scope project --project-dir "$SMOKE_PROJECT" --json
+          SKILL_CLI="$SMOKE_PROJECT/.agents/skills/know-fit/scripts/knowfit.mjs"
+          REVIEW_CLI="$SMOKE_PROJECT/.agents/skills/know-fit-review/scripts/knowfit.mjs"
+          node "$SKILL_CLI" init --dir "$DATA_DIR"
+          node "$SKILL_CLI" profile set --dir "$DATA_DIR" --json '{"goal":"增肌","weight_kg":75,"default_rpe":8}'
+          node "$SKILL_CLI" normalize --names '平板卧推,哑铃划船,飞鸟'
+          LOG_OUT=$(node "$SKILL_CLI" workout log --dir "$DATA_DIR" --json '{"date":"2026-12-10","split_label":"推日","exercises":[{"raw_name":"平板卧推","sets":[{"weight_kg":80,"reps":8,"set_type":"working"},{"weight_kg":80,"reps":8,"set_type":"working"}]}]}')
           SESSION_ID=$(node -e 'const d = JSON.parse(process.argv[1]); if (!d.ok) process.exit(1); console.log(d.data.workout.id);' "$LOG_OUT")
-          node "$SMOKE_DIR/knowfit.mjs" stats --dir "$DATA_DIR" --from 2026-12-01 --to 2026-12-31
-          node "$SMOKE_DIR/knowfit.mjs" assess --dir "$DATA_DIR" --session "$SESSION_ID"
-          node "$SMOKE_DIR/knowfit.mjs" nudge --dir "$DATA_DIR" --date 2026-12-11
-          rm -rf "$SMOKE_DIR" "$DATA_DIR"
+          node "$REVIEW_CLI" stats --dir "$DATA_DIR" --from 2026-12-01 --to 2026-12-31
+          node "$SKILL_CLI" assess --dir "$DATA_DIR" --session "$SESSION_ID"
+          node "$SKILL_CLI" nudge --dir "$DATA_DIR" --date 2026-12-11
+          rm -rf "$SMOKE_PROJECT" "$DATA_DIR"

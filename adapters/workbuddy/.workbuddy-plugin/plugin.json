@@ -1,0 +1,14 @@
+{
+  "name": "know-fit",
+  "version": "0.1.0",
+  "description": "WorkBuddy compatible plugin manifest for Know-Fit deterministic strength-training skills and remote fitness knowledge MCP.",
+  "author": {
+    "name": "Garcia456",
+    "url": "https://github.com/Garcia456"
+  },
+  "homepage": "https://github.com/Garcia456/know-fit-skills",
+  "repository": "https://github.com/Garcia456/know-fit-skills",
+  "license": "MIT",
+  "skills": "../../skills/",
+  "mcpServers": "../../.mcp.json"
+}

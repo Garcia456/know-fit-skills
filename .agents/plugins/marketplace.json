@@ -1,0 +1,20 @@
+{
+  "name": "know-fit-skills",
+  "interface": {
+    "displayName": "Know-Fit Skills"
+  },
+  "plugins": [
+    {
+      "name": "know-fit",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

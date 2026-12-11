@@ -1,21 +1,93 @@
 # know-fit-skills
 
-Multi-agent Skills, deterministic local strength-training engine (`@know-fit/core`), local Markdown/JSON storage, and zero-dependency single-file CLI (`dist/knowfit.mjs`).
+Cross-platform Agent Skills (`know-fit`, `know-fit-review`), multi-platform Plugin & Marketplace manifests, deterministic local strength-training engine (`@know-fit/core`), local Markdown/JSON storage, and zero-dependency single-file CLI (`knowfit.mjs`).
+
+## Included Skills
+
+- **`skills/know-fit`** — Daily strength-training logging, exercise normalization (64 exercises / 20 muscle regions / 9 display groups), bodyweight backfill, deterministic volume / hard-set / e1RM / multi-signal session assessment, weight & rest-day tracking, and remote MCP fitness knowledge Q&A with creator citations.
+- **`skills/know-fit-review`** — Weekly and monthly training reviews, weak/over-volume muscle group screening against prorated reference bands, unclassified exercise audit, plateau diagnosis, and structured review report generation (`~/know-fit-data/reviews/YYYY-Wxx.md`).
+
+Both skills ship with a synced zero-dependency `scripts/knowfit.mjs` bundle so any user installing a Skill or Plugin gets immediate deterministic CLI execution with no build step and no `node_modules`.
 
 ## Requirements
 
 - Node.js `>=22.22.0`
-- pnpm `12.x`
+- pnpm `12.x` (only needed when developing or rebuilding `@know-fit/core`)
 
-## Quick Start
+## Installation
 
-```bash
-pnpm install
-pnpm build
-pnpm verify
+### 1. Claude Code (Plugin Marketplace)
+
+```text
+/plugin install know-fit --marketplace Garcia456/know-fit-skills
 ```
 
-`pnpm build` compiles `@know-fit/core` and bundles the self-contained ESM CLI to `dist/knowfit.mjs` (ignored in Git and rebuilt deterministically for distribution / copying to `skills/*/scripts/knowfit.mjs` in later milestones).
+Or validate locally from a checkout:
+
+```bash
+claude plugin validate .
+```
+
+Claude Code reads `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.mcp.json`, and `skills/`. Configure `KNOWFIT_MCP_URL`, `KNOWFIT_MCP_TOKEN`, and `KNOWFIT_DATA_DIR` via plugin `userConfig` or environment variables.
+
+### 2. OpenAI Codex
+
+Codex discovers skills from `.agents/skills/` and repo-hosted plugin marketplaces from `.agents/plugins/marketplace.json`. Install skills into your project or home directory with the cross-platform installer below, or register this repository as a local Codex plugin marketplace.
+
+### 3. WorkBuddy / CodeBuddy
+
+See [adapters/workbuddy/README.md](./adapters/workbuddy/README.md) for `.workbuddy-plugin/plugin.json` and `.codebuddy/skills/` (project) / `~/.workbuddy/skills/` (user) paths, or run:
+
+```bash
+node adapters/install.mjs --target workbuddy --scope project
+```
+
+### 4. `npx skills` (Agent Skills CLI)
+
+```bash
+npx skills add Garcia456/know-fit-skills
+```
+
+### 5. Cross-Platform Node Installer (`adapters/install.mjs`)
+
+Zero-dependency installer that writes canonical skill copies to `<base>/.agents/skills/{know-fit,know-fit-review}` and links (with automatic copy fallback on Windows without admin privileges) or copies to each target:
+
+```bash
+# Install for all targets in current project (.agents/skills, .claude/skills, .codebuddy/skills)
+node adapters/install.mjs --target all --scope project
+
+# Install for a specific target in a specific project directory
+node adapters/install.mjs --target claude --scope project --project-dir /path/to/repo
+
+# Install at user scope (~/.agents/skills, ~/.claude/skills, ~/.workbuddy/skills)
+node adapters/install.mjs --target all --scope user
+
+# Force copy instead of symlink/junction, or preview with --dry-run --json
+node adapters/install.mjs --target all --scope project --copy
+node adapters/install.mjs --target all --scope project --dry-run --json
+```
+
+Target mapping:
+- `claude` → `.claude/skills/`
+- `codex` → reuses `.agents/skills/`
+- `workbuddy` → `.codebuddy/skills/` (project) / `~/.workbuddy/skills/` (user)
+- `dsh` → reuses `.agents/skills/` (pass `--dsh-mirror` to also mirror `.dsh/skills/`)
+
+## Environment & Remote MCP Configuration
+
+Copy `.env.example` or export the variables below in your shell / plugin settings:
+
+- `KNOWFIT_DATA_DIR` — Local data directory (default: `~/know-fit-data`)
+- `KNOWFIT_MCP_URL` — Optional remote Know-Fit Streamable HTTP MCP endpoint
+- `KNOWFIT_MCP_TOKEN` — Optional Bearer token for the remote Know-Fit MCP server
+
+Plugin manifests:
+- `plugin.json` + `mcp.json` — Agent Plugins 1.0.0 closed schema (`streamable-http` MCP)
+- `.claude-plugin/plugin.json` + `.claude-plugin/marketplace.json` + `.mcp.json` — Claude Code (`http` MCP)
+- `.agents/plugins/marketplace.json` — Codex repo-level marketplace
+- `adapters/workbuddy/.workbuddy-plugin/plugin.json` — WorkBuddy compatibility manifest
+
+If the remote MCP server is unconfigured or unreachable, all local logging, volume/e1RM calculations, session assessments, and reviews continue offline without fabricating creator citations.
 
 ## Local Data Directory
 
@@ -31,6 +103,7 @@ Files managed inside the data directory:
 - `workouts/YYYY-MM-DD-<slug>-<id>.md` — YAML frontmatter single source of truth + auto-rendered Markdown set tables
 - `body-metrics.jsonl` — daily deduplicated body weight / body fat records sorted ascending by date
 - `day-states.json` — explicit `rest` / `unlogged` day marks keyed by `YYYY-MM-DD`
+- `reviews/YYYY-Wxx.md` / `reviews/YYYY-MM.md` — optional saved weekly/monthly review reports
 
 ## CLI Commands
 
@@ -45,3 +118,17 @@ All commands print strict JSON to stdout (`{ "ok": true, "data": ... }` on succe
 - `knowfit stats --from YYYY-MM-DD --to YYYY-MM-DD`
 - `knowfit assess --session <id>`
 - `knowfit nudge [--date YYYY-MM-DD]`
+
+## Development
+
+```bash
+pnpm install
+pnpm build
+pnpm verify
+```
+
+`pnpm build` compiles `@know-fit/core`, bundles the zero-dependency ESM CLI to `dist/knowfit.mjs`, and syncs identical copies to `skills/know-fit/scripts/knowfit.mjs` and `skills/know-fit-review/scripts/knowfit.mjs`. `pnpm verify` runs TypeScript typecheck, ESLint, `scripts/verify-repo.mjs` (bundle sync, Agent Skills open spec, Agent Plugins 1.0.0 closed schema, and platform manifests), and the full Vitest suite.
+
+## License
+
+MIT — see [LICENSE](./LICENSE).

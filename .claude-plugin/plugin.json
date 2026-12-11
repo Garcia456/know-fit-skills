@@ -1,0 +1,41 @@
+{
+  "name": "know-fit",
+  "version": "0.1.0",
+  "description": "Deterministic local strength-training log, volume/e1RM/hard-set analytics, weekly/monthly review skills, and remote fitness knowledge MCP integration.",
+  "author": {
+    "name": "Garcia456",
+    "url": "https://github.com/Garcia456"
+  },
+  "homepage": "https://github.com/Garcia456/know-fit-skills",
+  "repository": "https://github.com/Garcia456/know-fit-skills",
+  "license": "MIT",
+  "keywords": [
+    "fitness",
+    "strength-training",
+    "workout-log",
+    "agent-skills",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "userConfig": {
+    "KNOWFIT_MCP_URL": {
+      "type": "string",
+      "title": "Know-Fit MCP Server URL",
+      "description": "Streamable HTTP endpoint for the Know-Fit fitness knowledge MCP server.",
+      "sensitive": false
+    },
+    "KNOWFIT_MCP_TOKEN": {
+      "type": "string",
+      "title": "Know-Fit MCP Bearer Token",
+      "description": "Bearer token used to authenticate requests to the Know-Fit knowledge MCP server.",
+      "sensitive": true
+    },
+    "KNOWFIT_DATA_DIR": {
+      "type": "directory",
+      "title": "Know-Fit Local Data Directory",
+      "description": "Local folder for Markdown and JSON workout logs (defaults to ~/know-fit-data).",
+      "sensitive": false
+    }
+  }
+}
