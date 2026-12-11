@@ -17,6 +17,7 @@ import {
   getSettingsSnapshot,
   maskSecretToken,
   registerKnowfitHttpRoutes,
+  resolveEffectiveMcpConfig,
   testMcpConnectivity,
   updateSettings,
 } from './index.js';
@@ -295,6 +296,30 @@ describe('@know-fit/dsh-plugin Host tools, prompt, settings, and HTTP routes', (
     );
     expect(errRes.ok).toBe(false);
     expect(errRes.status).toBe(401);
+  });
+
+  it('persists explicit clear_mcp_token=true so cleared token overrides process.env fallback', () => {
+    const root = createTempDir('knowfit-dsh-clear-token-');
+    const settingsFile = join(root, 'settings.json');
+    const dataDir = join(root, 'data');
+    const env = {
+      KNOWFIT_DATA_DIR: dataDir,
+      KNOWFIT_MCP_URL: 'https://env.knowfit.example/mcp',
+      KNOWFIT_MCP_TOKEN: 'env-secret-token-9999',
+    };
+
+    const initial = getSettingsSnapshot({ env, settingsFile });
+    expect(initial.has_mcp_token).toBe(true);
+    expect(initial.mcp_token_masked).toBe('env••••9999');
+
+    const cleared = updateSettings({ clear_mcp_token: true }, { env, settingsFile });
+    expect(cleared.has_mcp_token).toBe(false);
+    expect(cleared.mcp_token_masked).toBeNull();
+
+    const reread = getSettingsSnapshot({ env, settingsFile });
+    expect(reread.has_mcp_token).toBe(false);
+    expect(reread.mcp_token_masked).toBeNull();
+    expect(resolveEffectiveMcpConfig({ env, settingsFile }).mcpToken).toBe('');
   });
 
   it('serves all /api/knowfit/* HTTP endpoints end-to-end and edits workouts back to markdown', async () => {

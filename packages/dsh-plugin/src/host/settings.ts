@@ -88,7 +88,7 @@ export function writePersistedSettings(
   const cleaned: PersistedPluginSettings = {};
   if (validated.data_dir) cleaned.data_dir = validated.data_dir;
   if (validated.mcp_url !== undefined) cleaned.mcp_url = validated.mcp_url;
-  if (validated.mcp_token) cleaned.mcp_token = validated.mcp_token;
+  if (validated.mcp_token !== undefined) cleaned.mcp_token = validated.mcp_token;
   writeFileAtomic(filePath, `${JSON.stringify(cleaned, null, 2)}\n`);
   return filePath;
 }

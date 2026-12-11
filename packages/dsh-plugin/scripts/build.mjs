@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import process from 'node:process';
@@ -7,8 +7,15 @@ import { build, transform } from 'esbuild';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(here, '..');
-const hostOutfile = resolve(pkgRoot, 'dist', 'host', 'index.js');
-const clientOutfile = resolve(pkgRoot, 'dist', 'client.js');
+const distDir = resolve(pkgRoot, 'dist');
+const hostOutfile = resolve(distDir, 'host', 'index.js');
+const clientOutfile = resolve(distDir, 'client.js');
+
+if (process.argv.includes('--clean')) {
+  rmSync(distDir, { recursive: true, force: true });
+  process.exit(0);
+}
+
 const ifNeeded = process.argv.includes('--if-needed');
 
 if (ifNeeded && existsSync(hostOutfile) && existsSync(clientOutfile)) {
@@ -44,6 +51,7 @@ const hostAlias = {
 
 mkdirSync(dirname(hostOutfile), { recursive: true });
 mkdirSync(dirname(clientOutfile), { recursive: true });
+rmSync(resolve(pkgRoot, 'dist', 'client.js.map'), { force: true });
 
 await build({
   entryPoints: [resolve(pkgRoot, 'src', 'host', 'index.ts')],
@@ -52,6 +60,7 @@ await build({
   platform: 'node',
   target: 'node22',
   format: 'esm',
+  minify: true,
   sourcemap: false,
   legalComments: 'none',
   alias: hostAlias,
@@ -93,7 +102,8 @@ await build({
   target: 'es2022',
   format: 'cjs',
   jsx: 'automatic',
-  sourcemap: true,
+  minify: true,
+  sourcemap: false,
   legalComments: 'none',
   external: CLIENT_EXTERNALS,
   define: {

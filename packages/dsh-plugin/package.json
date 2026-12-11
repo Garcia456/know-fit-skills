@@ -27,7 +27,6 @@
     "dist/client/**",
     "dist/shared/**",
     "dist/client.js",
-    "dist/client.js.map",
     "scripts/build.mjs",
     "src/**",
     "tsconfig.json"
@@ -50,7 +49,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node ./scripts/build.mjs",
+    "build": "node ./scripts/build.mjs --clean && tsc -p tsconfig.json && node ./scripts/build.mjs",
     "prepare": "node ./scripts/build.mjs --if-needed",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
