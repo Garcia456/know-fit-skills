@@ -17,6 +17,7 @@ import { toKilograms } from '../extraction/units.js';
 import { isBodyweightExercise } from '../metrics/bodyweight.js';
 import { computeVolume } from '../metrics/volume.js';
 import { writeFileAtomic } from './atomic.js';
+import { latestWeightOnOrBefore } from './bodyMetrics.js';
 import { clearDayState } from './dayStates.js';
 import { parseFrontmatter, stringifyFrontmatter } from './frontmatter.js';
 import { dataPaths } from './paths.js';
@@ -130,7 +131,14 @@ export type WorkoutLogInput = z.infer<typeof WorkoutLogInputSchema>;
 export type WorkoutAppendInput = z.infer<typeof WorkoutAppendInputSchema>;
 export type WorkoutEditInput = z.infer<typeof WorkoutEditInputSchema>;
 
-function normalizeSetInput(input: SetInput): StoredSet {
+export interface PrepareWorkoutOptions {
+  defaultBodyweightKg?: number | null;
+}
+
+function normalizeSetInput(
+  input: SetInput,
+  options: { isBodyweight: boolean; defaultBodyweightKg: number | null },
+): StoredSet {
   const unit = input.unit ?? input.weight_unit ?? null;
   const rawWeight = input.weight_kg !== undefined ? input.weight_kg : (input.weight ?? null);
   const converted = toKilograms(rawWeight, unit, input.is_inferred ?? false);
@@ -149,6 +157,12 @@ function normalizeSetInput(input: SetInput): StoredSet {
   }
 
   const tags: SetTag[] = input.tags ? [...new Set(input.tags)] : [];
+  const bodyweightKg =
+    input.bodyweight_kg !== undefined && input.bodyweight_kg !== null
+      ? input.bodyweight_kg
+      : options.isBodyweight
+        ? options.defaultBodyweightKg
+        : null;
 
   return {
     weight_kg: converted.weight_kg,
@@ -158,19 +172,24 @@ function normalizeSetInput(input: SetInput): StoredSet {
     is_inferred: converted.is_inferred,
     tags,
     drops,
-    bodyweight_kg: input.bodyweight_kg ?? null,
+    bodyweight_kg: bodyweightKg,
     notes: input.notes ?? null,
   };
 }
 
-export function prepareWorkoutExercises(inputs: ExerciseInput[]): {
+export function prepareWorkoutExercises(
+  inputs: ExerciseInput[],
+  options: PrepareWorkoutOptions = {},
+): {
   exercises: StoredExercise[];
   status: 'complete' | 'incomplete';
   missing_fields: ('exercises' | 'reps' | 'weight_kg')[];
 } {
+  const defaultBodyweightKg = options.defaultBodyweightKg ?? null;
   const exercises: StoredExercise[] = inputs.map((item) => {
     const rawName = (item.raw_name ?? item.name ?? '').trim();
     const norm = normalizeExerciseName(rawName);
+    const isBodyweight = isBodyweightExercise(norm.exercise_id);
     const setsInput = item.sets ?? item.mentioned_sets ?? [];
     return {
       raw_name: rawName,
@@ -178,7 +197,7 @@ export function prepareWorkoutExercises(inputs: ExerciseInput[]): {
       name_zh: norm.name_zh,
       region_fallback: norm.region_fallback,
       match_level: norm.level,
-      sets: setsInput.map(normalizeSetInput),
+      sets: setsInput.map((s) => normalizeSetInput(s, { isBodyweight, defaultBodyweightKg })),
     };
   });
 
@@ -364,7 +383,8 @@ export function createWorkout(
     throw new Error(`Workout with id "${id}" already exists`);
   }
 
-  const prepared = prepareWorkoutExercises(parsed.exercises);
+  const defaultBodyweightKg = latestWeightOnOrBefore(dataDir, resolvedDate);
+  const prepared = prepareWorkoutExercises(parsed.exercises, { defaultBodyweightKg });
   const ts = now.toISOString();
   const workout: StoredWorkout = {
     id,
@@ -407,7 +427,10 @@ export function appendToWorkout(
     })),
   }));
 
-  const prepared = prepareWorkoutExercises([...existingInputs, ...parsed.exercises]);
+  const defaultBodyweightKg = latestWeightOnOrBefore(dataDir, existing.workout.date);
+  const prepared = prepareWorkoutExercises([...existingInputs, ...parsed.exercises], {
+    defaultBodyweightKg,
+  });
   const mergedNotes =
     parsed.notes !== undefined
       ? parsed.notes
@@ -451,25 +474,39 @@ export function editWorkout(
     nextDate = resolved;
   }
 
+  const dateChanged = nextDate !== existing.workout.date;
+  const oldDefaultBodyweightKg = dateChanged
+    ? latestWeightOnOrBefore(dataDir, existing.workout.date)
+    : null;
+  const newDefaultBodyweightKg = latestWeightOnOrBefore(dataDir, nextDate);
+
   const nextExercisesSource: ExerciseInput[] =
     parsed.exercises !== undefined
       ? parsed.exercises
-      : existing.workout.exercises.map((ex) => ({
-          raw_name: ex.raw_name,
-          sets: ex.sets.map((s) => ({
-            weight_kg: s.weight_kg,
-            reps: s.reps,
-            set_type: s.set_type,
-            rpe: s.rpe,
-            is_inferred: s.is_inferred,
-            tags: s.tags,
-            drops: s.drops,
-            bodyweight_kg: s.bodyweight_kg,
-            notes: s.notes,
-          })),
-        }));
+      : existing.workout.exercises.map((ex) => {
+          const isBw = isBodyweightExercise(ex.exercise_id);
+          return {
+            raw_name: ex.raw_name,
+            sets: ex.sets.map((s) => ({
+              weight_kg: s.weight_kg,
+              reps: s.reps,
+              set_type: s.set_type,
+              rpe: s.rpe,
+              is_inferred: s.is_inferred,
+              tags: s.tags,
+              drops: s.drops,
+              bodyweight_kg:
+                dateChanged && isBw && (s.bodyweight_kg === null || s.bodyweight_kg === oldDefaultBodyweightKg)
+                  ? undefined
+                  : s.bodyweight_kg,
+              notes: s.notes,
+            })),
+          };
+        });
 
-  const prepared = prepareWorkoutExercises(nextExercisesSource);
+  const prepared = prepareWorkoutExercises(nextExercisesSource, {
+    defaultBodyweightKg: newDefaultBodyweightKg,
+  });
   const nextNotes =
     parsed.notes !== undefined
       ? (parsed.notes?.trim() || null)

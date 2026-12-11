@@ -6,6 +6,7 @@ import {
   assessSession,
   checkNudge,
   computeStatsRange,
+  computeWorkoutMetrics,
   getDayStatesInRange,
   markRestDay,
 } from './analytics.js';
@@ -256,5 +257,104 @@ describe('storage/workouts and analytics', () => {
 
     deleteWorkoutById(dir, 'w_inc');
     expect(listWorkouts(dir)).toHaveLength(2);
+  });
+
+  it('auto-backfills bodyweight_kg for bodyweight exercises across log, append, edit, stats, and assess', () => {
+    const dir = makeTempDir();
+    initDataDir(dir);
+    upsertBodyMetric(dir, { date: '2026-12-01', weight_kg: 75 });
+    upsertBodyMetric(dir, { date: '2026-12-12', weight_kg: 78 });
+
+    const created = createWorkout(dir, {
+      id: 'w_bw',
+      date: '2026-12-10',
+      split_label: '自重日',
+      exercises: [
+        {
+          raw_name: '引体向上',
+          sets: [
+            { weight_kg: 0, reps: 10 },
+            { weight_kg: null, reps: 8 },
+          ],
+        },
+        {
+          raw_name: '俯卧撑',
+          sets: [{ weight_kg: null, reps: 20 }],
+        },
+        {
+          raw_name: '平板卧推',
+          sets: [{ weight_kg: 60, reps: 10 }],
+        },
+      ],
+    });
+
+    expect(created.workout.exercises[0]!.sets.map((s) => s.bodyweight_kg)).toEqual([75, 75]);
+    expect(created.workout.exercises[1]!.sets.map((s) => s.bodyweight_kg)).toEqual([75]);
+    expect(created.workout.exercises[2]!.sets.map((s) => s.bodyweight_kg)).toEqual([null]);
+
+    const logMetrics = computeWorkoutMetrics(dir, created.workout);
+    expect(logMetrics.volume.skipped_sets).toBe(0);
+    expect(logMetrics.volume.working_sets).toBe(4);
+    expect(logMetrics.volume.total_kg).toBe(75 * 10 + 75 * 8 + 75 * 20 + 60 * 10);
+
+    const mdContent = readFileSync(created.file, 'utf8');
+    expect(mdContent).toContain('bodyweight_kg: 75');
+    expect(mdContent).toContain('| 1 | 正式 | 0 | 10 | - | 75 |');
+
+    const appended = appendToWorkout(dir, 'w_bw', {
+      exercises: [
+        {
+          raw_name: '双杠臂屈伸',
+          sets: [
+            { weight_kg: 10, reps: 8 },
+            { weight_kg: 0, reps: 8, bodyweight_kg: 80 },
+          ],
+        },
+      ],
+    });
+    expect(appended.workout.exercises[3]!.sets.map((s) => s.bodyweight_kg)).toEqual([75, 80]);
+
+    const stats = computeStatsRange(dir, { from: '2026-12-10', to: '2026-12-10' });
+    const expectedTotal = 75 * 10 + 75 * 8 + 75 * 20 + 60 * 10 + 85 * 8 + 80 * 8;
+    expect(stats.total_volume_kg).toBe(expectedTotal);
+    expect(stats.working_sets).toBe(6);
+
+    const assessed = assessSession(dir, 'w_bw');
+    expect(assessed.summary.total_volume_kg).toBe(expectedTotal);
+    expect(assessed.summary.working_sets).toBe(6);
+    const e1rmPullUp = assessed.verdict!.signals.find(
+      (s) => s.metric === 'e1rm' && s.scope.id === 'pull_up',
+    );
+    expect(e1rmPullUp).toBeDefined();
+    expect(e1rmPullUp!.current).toBeGreaterThan(75);
+
+    const movedDate = editWorkout(dir, 'w_bw', { date: '2026-12-15' });
+    expect(movedDate.workout.exercises[0]!.sets.map((s) => s.bodyweight_kg)).toEqual([78, 78]);
+    expect(movedDate.workout.exercises[3]!.sets.map((s) => s.bodyweight_kg)).toEqual([78, 80]);
+
+    const switched = editWorkout(dir, 'w_bw', {
+      exercises: [
+        {
+          raw_name: '高位下拉',
+          sets: [{ weight_kg: 50, reps: 10 }],
+        },
+        {
+          raw_name: '俯卧撑',
+          sets: [{ weight_kg: null, reps: 15 }],
+        },
+      ],
+    });
+    expect(switched.workout.exercises[0]!.exercise_id).toBe('lat_pulldown');
+    expect(switched.workout.exercises[0]!.sets[0]!.bodyweight_kg).toBeNull();
+    expect(switched.workout.exercises[1]!.sets[0]!.bodyweight_kg).toBe(78);
+
+    const noWeightDir = makeTempDir();
+    initDataDir(noWeightDir);
+    const withoutWeight = createWorkout(noWeightDir, {
+      id: 'w_no_bw',
+      date: '2026-12-10',
+      exercises: [{ raw_name: '引体向上', sets: [{ weight_kg: null, reps: 8 }] }],
+    });
+    expect(withoutWeight.workout.exercises[0]!.sets[0]!.bodyweight_kg).toBeNull();
   });
 });

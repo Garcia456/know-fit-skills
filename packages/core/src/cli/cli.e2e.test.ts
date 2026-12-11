@@ -349,4 +349,144 @@ describe('isolated dist/knowfit.mjs end-to-end CLI', () => {
     expect(missing.exitCode).toBe(1);
     expect((missing.json.error as { code: string }).code).toBe('NOT_FOUND');
   });
+
+  it('auto-backfills bodyweight_kg for bodyweight exercises consistently across log, append, edit, stats, and assess', () => {
+    const bwDataDir = mkdtempSync(join(tmpdir(), 'knowfit-bw-data-'));
+    try {
+      expect(runBundle(['init', '--dir', bwDataDir]).exitCode).toBe(0);
+      expect(
+        runBundle([
+          'weight',
+          'log',
+          '--dir',
+          bwDataDir,
+          '--weight',
+          '75',
+          '--date',
+          '2026-12-01',
+        ]).exitCode,
+      ).toBe(0);
+
+      const logged = runBundle([
+        'workout',
+        'log',
+        '--dir',
+        bwDataDir,
+        '--json',
+        JSON.stringify({
+          date: '2026-12-10',
+          split_label: '自重训练',
+          exercises: [
+            {
+              raw_name: '引体向上',
+              sets: [
+                { weight_kg: 0, reps: 10 },
+                { weight_kg: null, reps: 8 },
+              ],
+            },
+            {
+              raw_name: '俯卧撑',
+              sets: [{ weight_kg: null, reps: 20 }],
+            },
+          ],
+        }),
+      ]);
+      expect(logged.exitCode).toBe(0);
+      const logData = logged.json.data as {
+        file: string;
+        workout: {
+          id: string;
+          exercises: { sets: { bodyweight_kg: number | null }[] }[];
+        };
+        metrics: {
+          volume: { total_kg: number; working_sets: number; skipped_sets: number };
+        };
+      };
+      expect(logData.workout.exercises[0]!.sets.map((s) => s.bodyweight_kg)).toEqual([75, 75]);
+      expect(logData.workout.exercises[1]!.sets.map((s) => s.bodyweight_kg)).toEqual([75]);
+      expect(logData.metrics.volume.skipped_sets).toBe(0);
+      expect(logData.metrics.volume.working_sets).toBe(3);
+      expect(logData.metrics.volume.total_kg).toBe(2850);
+
+      const md = readFileSync(logData.file, 'utf8');
+      expect(md).toContain('bodyweight_kg: 75');
+
+      const statsBefore = runBundle([
+        'stats',
+        '--dir',
+        bwDataDir,
+        '--from',
+        '2026-12-10',
+        '--to',
+        '2026-12-10',
+      ]);
+      expect(statsBefore.exitCode).toBe(0);
+      expect((statsBefore.json.data as { total_volume_kg: number }).total_volume_kg).toBe(2850);
+
+      const assessBefore = runBundle([
+        'assess',
+        '--dir',
+        bwDataDir,
+        '--session',
+        logData.workout.id,
+      ]);
+      expect(assessBefore.exitCode).toBe(0);
+      const assessData = assessBefore.json.data as {
+        summary: { total_volume_kg: number; working_sets: number };
+        verdict: {
+          signals: { metric: string; scope: { id: string | null }; current: number | null }[];
+        };
+      };
+      expect(assessData.summary.total_volume_kg).toBe(2850);
+      expect(assessData.summary.working_sets).toBe(3);
+      const pullUpE1rm = assessData.verdict.signals.find(
+        (s) => s.metric === 'e1rm' && s.scope.id === 'pull_up',
+      );
+      expect(pullUpE1rm).toBeDefined();
+      expect(pullUpE1rm!.current).toBeGreaterThan(75);
+
+      const appended = runBundle([
+        'workout',
+        'append',
+        '--dir',
+        bwDataDir,
+        '--id',
+        logData.workout.id,
+        '--json',
+        JSON.stringify({
+          exercises: [{ raw_name: '双杠臂屈伸', sets: [{ weight_kg: 10, reps: 8 }] }],
+        }),
+      ]);
+      expect(appended.exitCode).toBe(0);
+      const appData = appended.json.data as {
+        workout: { exercises: { sets: { bodyweight_kg: number | null }[] }[] };
+        metrics: { volume: { total_kg: number; skipped_sets: number } };
+      };
+      expect(appData.workout.exercises[2]!.sets[0]!.bodyweight_kg).toBe(75);
+      expect(appData.metrics.volume.skipped_sets).toBe(0);
+      expect(appData.metrics.volume.total_kg).toBe(2850 + 85 * 8);
+
+      const edited = runBundle([
+        'workout',
+        'edit',
+        '--dir',
+        bwDataDir,
+        '--id',
+        logData.workout.id,
+        '--json',
+        JSON.stringify({
+          exercises: [{ raw_name: '高位下拉', sets: [{ weight_kg: 50, reps: 10 }] }],
+        }),
+      ]);
+      expect(edited.exitCode).toBe(0);
+      const editData = edited.json.data as {
+        workout: { exercises: { sets: { bodyweight_kg: number | null }[] }[] };
+        metrics: { volume: { total_kg: number } };
+      };
+      expect(editData.workout.exercises[0]!.sets[0]!.bodyweight_kg).toBeNull();
+      expect(editData.metrics.volume.total_kg).toBe(500);
+    } finally {
+      rmSync(bwDataDir, { recursive: true, force: true });
+    }
+  });
 });
