@@ -1,0 +1,29 @@
+{
+  "name": "know-fit-skills",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.10.1",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "bin": {
+    "knowfit": "./dist/knowfit.mjs"
+  },
+  "scripts": {
+    "build": "pnpm --filter @know-fit/core build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.2",
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.25.5",
+    "eslint": "^9.39.2",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.35.0",
+    "vitest": "^3.2.4"
+  }
+}
