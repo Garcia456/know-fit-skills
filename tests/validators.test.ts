@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   validateAllSkills,
+  validateDshPlugin,
   validateManifests,
   validateRootPlugin,
   validateSkillDir,
@@ -38,6 +39,7 @@ describe('repository verification validators', () => {
       skills: true,
       rootPlugin: true,
       manifests: true,
+      dshPlugin: true,
     });
 
     const knowFit = result.skills.find((s: { name: string }) => s.name === 'know-fit');
@@ -220,5 +222,31 @@ describe('repository verification validators', () => {
     const res = validateAllSkills(root);
     expect(res.ok).toBe(false);
     expect(res.errors.some((e: string) => e.includes('exercise-catalog.md missing'))).toBe(true);
+  });
+
+  it('rejects malformed DSH plugin manifest, cordis.patch.yml, client bundle, or plugin-index.json', () => {
+    const root = createTempDir('knowfit-dsh-neg-');
+    mkdirSync(join(root, 'packages', 'dsh-plugin', 'dist'), { recursive: true });
+    mkdirSync(join(root, 'adapters', 'dsh'), { recursive: true });
+
+    writeFileSync(
+      join(root, 'packages', 'dsh-plugin', 'package.json'),
+      JSON.stringify({
+        name: 'wrong-name',
+        version: 'invalid',
+        dsh: { bundle: { patch: './missing.yml' }, client: { platform: 'desktop' } },
+        exports: { '.': './dist/missing.js', './client': './dist/client.js' },
+      }),
+    );
+    writeFileSync(join(root, 'packages', 'dsh-plugin', 'dist', 'client.js'), 'console.log("plain");');
+    writeFileSync(join(root, 'packages', 'dsh-plugin', 'cordis.patch.yml'), '- insert:\n    - id: other\n      name: other\n');
+    writeFileSync(join(root, 'adapters', 'dsh', 'plugin-index.json'), JSON.stringify({ format: 2, plugins: [] }));
+
+    const res = validateDshPlugin(root);
+    expect(res.ok).toBe(false);
+    expect(res.errors.some((e: string) => e.includes('dsh.client.platform'))).toBe(true);
+    expect(res.errors.some((e: string) => e.includes('__ModuleLoader__'))).toBe(true);
+    expect(res.errors.some((e: string) => e.includes('cordis.patch.yml'))).toBe(true);
+    expect(res.errors.some((e: string) => e.includes('plugin-index.json'))).toBe(true);
   });
 });

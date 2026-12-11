@@ -42,13 +42,29 @@ See [adapters/workbuddy/README.md](./adapters/workbuddy/README.md) for `.workbud
 node adapters/install.mjs --target workbuddy --scope project
 ```
 
-### 4. `npx skills` (Agent Skills CLI)
+### 4. DeepSeek Harness (`@know-fit/dsh-plugin`)
+
+DeepSeek Harness users can install the full Host + Web Client dual-half bundle (`packages/dsh-plugin`, package name `@know-fit/dsh-plugin`) with native tools (`knowfit_log_workout`, `knowfit_get_stats`, `knowfit_assess_session`, `knowfit_manage_profile`), system prompt guardrails, optional Streamable HTTP remote knowledge MCP wiring, and the 3-piece React Web UI (right-sidebar 20-region muscle heatmap & calendar editor, rich conversation tool cards, and bundle settings page with MCP connectivity test):
+
+```bash
+# Build local bundle from this repo
+pnpm install
+pnpm build
+
+# Install into a DSH profile and inspect resolved config
+dsh plugin --profile knowfit add ./packages/dsh-plugin
+dsh --profile knowfit --dump-config
+```
+
+You can also register the static DSH Plugin Market index at [adapters/dsh/plugin-index.json](./adapters/dsh/plugin-index.json). See [adapters/dsh/README.md](./adapters/dsh/README.md) for full Web UI and MCP configuration instructions.
+
+### 5. `npx skills` (Agent Skills CLI)
 
 ```bash
 npx skills add Garcia456/know-fit-skills
 ```
 
-### 5. Cross-Platform Node Installer (`adapters/install.mjs`)
+### 6. Cross-Platform Node Installer (`adapters/install.mjs`)
 
 Zero-dependency installer that writes canonical skill copies to `<base>/.agents/skills/{know-fit,know-fit-review}` and links (with automatic copy fallback on Windows without admin privileges) or copies to each target:
 
@@ -86,6 +102,7 @@ Plugin manifests:
 - `.claude-plugin/plugin.json` + `.claude-plugin/marketplace.json` + `.mcp.json` — Claude Code (`http` MCP)
 - `.agents/plugins/marketplace.json` — Codex repo-level marketplace
 - `adapters/workbuddy/.workbuddy-plugin/plugin.json` — WorkBuddy compatibility manifest
+- `packages/dsh-plugin/package.json` + `packages/dsh-plugin/cordis.patch.yml` + `adapters/dsh/plugin-index.json` — DeepSeek Harness dual-half bundle & static Plugin Market index
 
 If the remote MCP server is unconfigured or unreachable, all local logging, volume/e1RM calculations, session assessments, and reviews continue offline without fabricating creator citations.
 
