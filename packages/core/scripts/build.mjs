@@ -11,7 +11,6 @@ const repoRoot = resolve(pkgRoot, '..', '..');
 const outfile = resolve(repoRoot, 'dist', 'knowfit.mjs');
 const skillTargets = [
   resolve(repoRoot, 'skills', 'know-fit', 'scripts', 'knowfit.mjs'),
-  resolve(repoRoot, 'skills', 'know-fit-review', 'scripts', 'knowfit.mjs'),
 ];
 const require = createRequire(import.meta.url);
 const yamlEsmEntry = resolve(dirname(require.resolve('yaml/package.json')), 'browser', 'index.js');

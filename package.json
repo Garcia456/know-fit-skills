@@ -7,9 +7,6 @@
   "engines": {
     "node": ">=22.22.0"
   },
-  "bin": {
-    "knowfit": "./dist/knowfit.mjs"
-  },
   "scripts": {
     "build": "pnpm --filter @know-fit/core build && pnpm --filter @know-fit/dsh-plugin build",
     "typecheck": "tsc -p tsconfig.json --noEmit && pnpm -r typecheck",

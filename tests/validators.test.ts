@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  EXPECTED_KNOW_FIT_REFERENCES,
   validateAllSkills,
   validateDshPlugin,
   validateManifests,
@@ -42,12 +43,14 @@ describe('repository verification validators', () => {
       dshPlugin: true,
     });
 
+    expect(result.skills).toHaveLength(1);
     const knowFit = result.skills.find((s: { name: string }) => s.name === 'know-fit');
-    const knowFitReview = result.skills.find((s: { name: string }) => s.name === 'know-fit-review');
     expect(knowFit).toBeDefined();
-    expect(knowFitReview).toBeDefined();
-    expect(knowFit!.bodyLines).toBeLessThan(300);
-    expect(knowFitReview!.bodyLines).toBeLessThan(200);
+    expect(knowFit!.bodyLines).toBeLessThan(200);
+    for (const ref of EXPECTED_KNOW_FIT_REFERENCES) {
+      expect(knowFit!.referencedAssets).toContain(`references/${ref}`);
+    }
+    expect(knowFit!.referencedAssets).toContain('scripts/knowfit.mjs');
   });
 
   it('rejects skill frontmatter with disallowed fields, mismatched names, long bodies, or broken asset links', () => {
@@ -126,19 +129,38 @@ describe('repository verification validators', () => {
     expect(res.errors.some((e: string) => e.includes('"commands"'))).toBe(true);
   });
 
-  it('detects bundle drift between dist/knowfit.mjs and skills/*/scripts/knowfit.mjs', () => {
+  it('detects bundle drift and legacy know-fit-review directory in validateSkillSync', () => {
     const root = createTempDir('knowfit-sync-neg-');
     mkdirSync(join(root, 'dist'), { recursive: true });
     mkdirSync(join(root, 'skills', 'know-fit', 'scripts'), { recursive: true });
     mkdirSync(join(root, 'skills', 'know-fit-review', 'scripts'), { recursive: true });
 
     writeFileSync(join(root, 'dist', 'knowfit.mjs'), 'console.log("v2");\n');
-    writeFileSync(join(root, 'skills', 'know-fit', 'scripts', 'knowfit.mjs'), 'console.log("v2");\n');
-    writeFileSync(join(root, 'skills', 'know-fit-review', 'scripts', 'knowfit.mjs'), 'console.log("v1");\n');
+    writeFileSync(join(root, 'skills', 'know-fit', 'scripts', 'knowfit.mjs'), 'console.log("v1");\n');
+    writeFileSync(join(root, 'skills', 'know-fit-review', 'scripts', 'knowfit.mjs'), 'console.log("v2");\n');
 
     const res = validateSkillSync(root);
     expect(res.ok).toBe(false);
     expect(res.errors.some((e: string) => e.includes('know-fit-review'))).toBe(true);
+    expect(res.errors.some((e: string) => e.includes('out of sync'))).toBe(true);
+  });
+
+  it('rejects extra legacy skill directories or missing/extra reference files in validateAllSkills', () => {
+    const root = createTempDir('knowfit-single-skill-neg-');
+    cpSync(join(REPO_ROOT, 'skills'), join(root, 'skills'), { recursive: true });
+    mkdirSync(join(root, 'skills', 'know-fit-review'), { recursive: true });
+    writeFileSync(
+      join(root, 'skills', 'know-fit-review', 'SKILL.md'),
+      '---\nname: know-fit-review\ndescription: legacy\n---\n\n# Legacy\n',
+    );
+    rmSync(join(root, 'skills', 'know-fit', 'references', 'review-template.md'));
+    writeFileSync(join(root, 'skills', 'know-fit', 'references', 'orphan.md'), '# orphan\n');
+
+    const res = validateAllSkills(root);
+    expect(res.ok).toBe(false);
+    expect(res.errors.some((e: string) => e.includes('skills/know-fit-review must not exist'))).toBe(true);
+    expect(res.errors.some((e: string) => e.includes('review-template.md'))).toBe(true);
+    expect(res.errors.some((e: string) => e.includes('orphan.md'))).toBe(true);
   });
 
   it('detects invalid MCP transport types and broken path references across platform manifests', () => {

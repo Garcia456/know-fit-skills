@@ -5,14 +5,14 @@
     "url": "https://github.com/Garcia456"
   },
   "metadata": {
-    "description": "Know-Fit deterministic strength-training skills and remote fitness knowledge MCP marketplace.",
+    "description": "Know-Fit deterministic strength-training skill and remote fitness knowledge MCP marketplace.",
     "version": "0.1.0"
   },
   "plugins": [
     {
       "name": "know-fit",
       "source": "./",
-      "description": "Deterministic local strength-training log, analytics, weekly/monthly review skills, and remote fitness knowledge MCP integration.",
+      "description": "Deterministic local strength-training log, analytics, weekly/monthly training review, and remote fitness knowledge MCP integration.",
       "version": "0.1.0",
       "license": "MIT",
       "keywords": [
