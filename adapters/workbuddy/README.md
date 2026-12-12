@@ -5,11 +5,11 @@
 ## 技能目录约定
 
 - **项目级安装**（推荐，跟随当前工作区）：
-  - 规范副本：`<project>/.agents/skills/{know-fit,know-fit-review}`
-  - WorkBuddy / CodeBuddy 识别目录：`<project>/.codebuddy/skills/{know-fit,know-fit-review}`
+  - 规范副本：`<project>/.agents/skills/know-fit`
+  - WorkBuddy / CodeBuddy 识别目录：`<project>/.codebuddy/skills/know-fit`
 - **用户级安装**（跨项目全局可用）：
-  - 规范副本：`~/.agents/skills/{know-fit,know-fit-review}`
-  - WorkBuddy 识别目录：`~/.workbuddy/skills/{know-fit,know-fit-review}`
+  - 规范副本：`~/.agents/skills/know-fit`
+  - WorkBuddy 识别目录：`~/.workbuddy/skills/know-fit`
 
 ## 快速安装
 

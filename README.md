@@ -1,13 +1,12 @@
 # know-fit-skills
 
-Cross-platform Agent Skills (`know-fit`, `know-fit-review`), multi-platform Plugin & Marketplace manifests, deterministic local strength-training engine (`@know-fit/core`), local Markdown/JSON storage, and zero-dependency single-file CLI (`knowfit.mjs`).
+Cross-platform Agent Skill (`know-fit`), multi-platform Plugin & Marketplace manifests, deterministic local strength-training engine (`@know-fit/core`), and local Markdown/JSON storage with a zero-install built-in calculation script (`skills/know-fit/scripts/knowfit.mjs`).
 
-## Included Skills
+## Included Skill
 
-- **`skills/know-fit`** — Daily strength-training logging, exercise normalization (64 exercises / 20 muscle regions / 9 display groups), bodyweight backfill, deterministic volume / hard-set / e1RM / multi-signal session assessment, weight & rest-day tracking, and remote MCP fitness knowledge Q&A with creator citations.
-- **`skills/know-fit-review`** — Weekly and monthly training reviews, weak/over-volume muscle group screening against prorated reference bands, unclassified exercise audit, plateau diagnosis, and structured review report generation (`~/know-fit-data/reviews/YYYY-Wxx.md`).
+- **`skills/know-fit`** — Unified strength-training Skill covering daily workout logging & editing, exercise normalization (64 exercises / 20 muscle regions / 9 display groups), bodyweight backfill, deterministic volume / hard-set / e1RM / multi-signal session assessment, weight & rest-day tracking, remote MCP fitness knowledge Q&A with creator citations, and weekly/monthly training reviews with weak/over-volume muscle group screening, unclassified exercise audit, plateau diagnosis, and structured review reports (`~/know-fit-data/reviews/YYYY-Wxx.md` / `YYYY-MM.md`).
 
-Both skills ship with a synced zero-dependency `scripts/knowfit.mjs` bundle so any user installing a Skill or Plugin gets immediate deterministic CLI execution with no build step and no `node_modules`.
+The Skill ships with a synced zero-dependency `scripts/knowfit.mjs` deterministic execution script so any user installing the Skill or Plugin gets immediate zero-install calculation with no build step and no `node_modules`.
 
 ## Requirements
 
@@ -66,7 +65,7 @@ npx skills add Garcia456/know-fit-skills
 
 ### 6. Cross-Platform Node Installer (`adapters/install.mjs`)
 
-Zero-dependency installer that writes canonical skill copies to `<base>/.agents/skills/{know-fit,know-fit-review}` and links (with automatic copy fallback on Windows without admin privileges) or copies to each target:
+Zero-dependency installer that writes the canonical skill copy to `<base>/.agents/skills/know-fit` and links (with automatic copy fallback on Windows without admin privileges) or copies to each target:
 
 ```bash
 # Install for all targets in current project (.agents/skills, .claude/skills, .codebuddy/skills)
@@ -122,19 +121,19 @@ Files managed inside the data directory:
 - `day-states.json` — explicit `rest` / `unlogged` day marks keyed by `YYYY-MM-DD`
 - `reviews/YYYY-Wxx.md` / `reviews/YYYY-MM.md` — optional saved weekly/monthly review reports
 
-## CLI Commands
+## Built-in Deterministic Script (`scripts/knowfit.mjs`)
 
-All commands print strict JSON to stdout (`{ "ok": true, "data": ... }` on success; `{ "ok": false, "error": { "code", "message", "hint" } }` with non-zero exit code on failure).
+`skills/know-fit/scripts/knowfit.mjs` is the Skill's internal zero-install deterministic calculation script (invoked by the Agent via `node <skill_dir>/scripts/knowfit.mjs <command> [options]`, not a standalone external CLI product). All commands print strict JSON to stdout (`{ "ok": true, "data": ... }` on success; `{ "ok": false, "error": { "code", "message", "hint" } }` with non-zero exit code on failure):
 
-- `knowfit init [--dir <path>]`
-- `knowfit profile get | set --json '<json>' | --file <path>`
-- `knowfit normalize --names '平板卧推,哑铃划船' | --json '[...]'`
-- `knowfit workout log | append | edit | get | list | delete`
-- `knowfit day rest --date YYYY-MM-DD [--reason '...'] | unlogged | states --from YYYY-MM-DD --to YYYY-MM-DD`
-- `knowfit weight log --weight <kg> [--unit kg|lb] [--date YYYY-MM-DD] [--body-fat <pct>] | history [--weeks 8]`
-- `knowfit stats --from YYYY-MM-DD --to YYYY-MM-DD`
-- `knowfit assess --session <id>`
-- `knowfit nudge [--date YYYY-MM-DD]`
+- `init [--dir <path>]`
+- `profile get | set --json '<json>' | --file <path>`
+- `normalize --names '平板卧推,哑铃划船' | --json '[...]'`
+- `workout log | append | edit | get | list | delete`
+- `day rest --date YYYY-MM-DD [--reason '...'] | unlogged | states --from YYYY-MM-DD --to YYYY-MM-DD`
+- `weight log --weight <kg> [--unit kg|lb] [--date YYYY-MM-DD] [--body-fat <pct>] | history [--weeks 8]`
+- `stats --from YYYY-MM-DD --to YYYY-MM-DD`
+- `assess --session <id>`
+- `nudge [--date YYYY-MM-DD]`
 
 ## Development
 
@@ -144,7 +143,7 @@ pnpm build
 pnpm verify
 ```
 
-`pnpm build` compiles `@know-fit/core`, bundles the zero-dependency ESM CLI to `dist/knowfit.mjs`, and syncs identical copies to `skills/know-fit/scripts/knowfit.mjs` and `skills/know-fit-review/scripts/knowfit.mjs`. `pnpm verify` runs TypeScript typecheck, ESLint, `scripts/verify-repo.mjs` (bundle sync, Agent Skills open spec, Agent Plugins 1.0.0 closed schema, and platform manifests), and the full Vitest suite.
+`pnpm build` compiles `@know-fit/core`, bundles the zero-dependency ESM script to `dist/knowfit.mjs`, syncs an identical copy to `skills/know-fit/scripts/knowfit.mjs`, and builds `@know-fit/dsh-plugin`. `pnpm verify` runs TypeScript typecheck, ESLint, `scripts/verify-repo.mjs` (bundle sync, single-skill open spec & 6 reference files, Agent Plugins 1.0.0 closed schema, platform manifests, and DSH plugin checks), and the full Vitest suite.
 
 ## License
 

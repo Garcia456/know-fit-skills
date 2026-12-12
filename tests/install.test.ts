@@ -83,14 +83,17 @@ describe('adapters/install.mjs cross-platform installer', () => {
     });
 
     expect(result.ok).toBe(true);
-    expect(result.skills).toEqual(['know-fit', 'know-fit-review']);
+    expect(result.skills).toEqual(['know-fit']);
 
-    for (const skill of ['know-fit', 'know-fit-review']) {
-      expect(existsSync(join(projectDir, '.agents', 'skills', skill, 'SKILL.md'))).toBe(true);
-      expect(existsSync(join(projectDir, '.agents', 'skills', skill, 'scripts', 'knowfit.mjs'))).toBe(true);
-      expect(existsSync(join(projectDir, '.claude', 'skills', skill, 'SKILL.md'))).toBe(true);
-      expect(existsSync(join(projectDir, '.codebuddy', 'skills', skill, 'SKILL.md'))).toBe(true);
-    }
+    expect(existsSync(join(projectDir, '.agents', 'skills', 'know-fit', 'SKILL.md'))).toBe(true);
+    expect(existsSync(join(projectDir, '.agents', 'skills', 'know-fit', 'scripts', 'knowfit.mjs'))).toBe(true);
+    expect(existsSync(join(projectDir, '.agents', 'skills', 'know-fit', 'references', 'review-template.md'))).toBe(true);
+    expect(existsSync(join(projectDir, '.agents', 'skills', 'know-fit', 'references', 'muscle-weekly-targets.md'))).toBe(true);
+    expect(existsSync(join(projectDir, '.claude', 'skills', 'know-fit', 'SKILL.md'))).toBe(true);
+    expect(existsSync(join(projectDir, '.codebuddy', 'skills', 'know-fit', 'SKILL.md'))).toBe(true);
+    expect(existsSync(join(projectDir, '.agents', 'skills', 'know-fit-review'))).toBe(false);
+    expect(existsSync(join(projectDir, '.claude', 'skills', 'know-fit-review'))).toBe(false);
+    expect(existsSync(join(projectDir, '.codebuddy', 'skills', 'know-fit-review'))).toBe(false);
     expect(existsSync(join(projectDir, '.workbuddy'))).toBe(false);
     const installed = result.installed as InstalledMap;
     expect(installed['codex']!.every((x) => x.mode === 'reuse')).toBe(true);
@@ -108,12 +111,13 @@ describe('adapters/install.mjs cross-platform installer', () => {
     });
 
     expect(result.ok).toBe(true);
-    for (const skill of ['know-fit', 'know-fit-review']) {
-      expect(existsSync(join(homeDir, '.agents', 'skills', skill, 'SKILL.md'))).toBe(true);
-      expect(existsSync(join(homeDir, '.claude', 'skills', skill, 'SKILL.md'))).toBe(true);
-      expect(existsSync(join(homeDir, '.workbuddy', 'skills', skill, 'SKILL.md'))).toBe(true);
-      expect(existsSync(join(homeDir, '.dsh', 'skills', skill, 'SKILL.md'))).toBe(true);
-    }
+    expect(result.skills).toEqual(['know-fit']);
+    expect(existsSync(join(homeDir, '.agents', 'skills', 'know-fit', 'SKILL.md'))).toBe(true);
+    expect(existsSync(join(homeDir, '.claude', 'skills', 'know-fit', 'SKILL.md'))).toBe(true);
+    expect(existsSync(join(homeDir, '.workbuddy', 'skills', 'know-fit', 'SKILL.md'))).toBe(true);
+    expect(existsSync(join(homeDir, '.dsh', 'skills', 'know-fit', 'SKILL.md'))).toBe(true);
+    expect(existsSync(join(homeDir, '.agents', 'skills', 'know-fit-review'))).toBe(false);
+    expect(existsSync(join(homeDir, '.workbuddy', 'skills', 'know-fit-review'))).toBe(false);
     expect(existsSync(join(homeDir, '.codebuddy'))).toBe(false);
   });
 
@@ -169,9 +173,10 @@ describe('adapters/install.mjs cross-platform installer', () => {
       REPO_ROOT,
     );
     expect(installOut.ok).toBe(true);
+    expect(installOut.skills).toEqual(['know-fit']);
 
     const knowfitCli = join(projectDir, '.claude', 'skills', 'know-fit', 'scripts', 'knowfit.mjs');
-    const reviewCli = join(projectDir, '.codebuddy', 'skills', 'know-fit-review', 'scripts', 'knowfit.mjs');
+    const workbuddyCli = join(projectDir, '.codebuddy', 'skills', 'know-fit', 'scripts', 'knowfit.mjs');
 
     const initOut = runJson(knowfitCli, ['init', '--dir', dataDir], projectDir);
     expect(initOut.ok).toBe(true);
@@ -222,7 +227,7 @@ describe('adapters/install.mjs cross-platform installer', () => {
     const sessionId = (logOut.data as { workout: { id: string } }).workout.id;
 
     const statsOut = runJson(
-      reviewCli,
+      workbuddyCli,
       ['stats', '--dir', dataDir, '--from', '2026-12-07', '--to', '2026-12-13'],
       projectDir,
     );

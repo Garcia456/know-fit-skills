@@ -32,6 +32,17 @@ export const ALLOWED_PLUGIN_TOP_KEYS = new Set([
 
 export const EXPECTED_PLUGIN_SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json';
 
+export const EXPECTED_SKILL_NAME = 'know-fit';
+
+export const EXPECTED_KNOW_FIT_REFERENCES = [
+  'cli-commands.md',
+  'data-format.md',
+  'exercise-catalog.md',
+  'guardrails.md',
+  'muscle-weekly-targets.md',
+  'review-template.md',
+];
+
 const KEBAB_NAME_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const ASSET_REF_RE = /(?:^|[\s(`"'])(?:\.\/|<skill_dir>\/)?((?:references|scripts)\/[A-Za-z0-9._/-]+)/g;
@@ -95,26 +106,27 @@ export function extractReferencedAssets(body) {
 export function validateSkillSync(repoRoot) {
   const errors = [];
   const distFile = resolve(repoRoot, 'dist', 'knowfit.mjs');
-  const targets = [
-    resolve(repoRoot, 'skills', 'know-fit', 'scripts', 'knowfit.mjs'),
-    resolve(repoRoot, 'skills', 'know-fit-review', 'scripts', 'knowfit.mjs'),
-  ];
+  const target = resolve(repoRoot, 'skills', EXPECTED_SKILL_NAME, 'scripts', 'knowfit.mjs');
+  const legacyReviewDir = resolve(repoRoot, 'skills', 'know-fit-review');
+
+  if (existsSync(legacyReviewDir)) {
+    errors.push(`Legacy skill directory must not exist: ${legacyReviewDir}`);
+  }
 
   if (!existsSync(distFile)) {
     errors.push(`dist/knowfit.mjs not found; run "pnpm build" first`);
     return { ok: false, errors };
   }
 
+  if (!existsSync(target)) {
+    errors.push(`Missing synced CLI bundle: ${target}`);
+    return { ok: false, errors };
+  }
+
   const distBytes = readFileSync(distFile);
-  for (const target of targets) {
-    if (!existsSync(target)) {
-      errors.push(`Missing synced CLI bundle: ${target}`);
-      continue;
-    }
-    const targetBytes = readFileSync(target);
-    if (Buffer.compare(distBytes, targetBytes) !== 0) {
-      errors.push(`CLI bundle out of sync with dist/knowfit.mjs: ${target}`);
-    }
+  const targetBytes = readFileSync(target);
+  if (Buffer.compare(distBytes, targetBytes) !== 0) {
+    errors.push(`CLI bundle out of sync with dist/knowfit.mjs: ${target}`);
   }
 
   return { ok: errors.length === 0, errors };
@@ -236,11 +248,51 @@ export function validateAllSkills(repoRoot) {
     return { ok: false, errors, skills: [] };
   }
 
+  if (entries.includes('know-fit-review')) {
+    errors.push('skills/know-fit-review must not exist; review workflow is merged into skills/know-fit');
+  }
+
+  if (entries.length !== 1 || entries[0] !== EXPECTED_SKILL_NAME) {
+    errors.push(
+      `skills/ must contain exactly one skill directory ("${EXPECTED_SKILL_NAME}"), found: ${entries.join(', ')}`,
+    );
+  }
+
   const skills = [];
   for (const name of entries) {
     const res = validateSkillDir(resolve(skillsRoot, name));
     skills.push({ name, bodyLines: res.bodyLines, referencedAssets: res.referencedAssets });
     errors.push(...res.errors);
+  }
+
+  const knowFitSkill = skills.find((s) => s.name === EXPECTED_SKILL_NAME);
+  const refsDir = resolve(skillsRoot, EXPECTED_SKILL_NAME, 'references');
+  if (!existsSync(refsDir)) {
+    errors.push(`${EXPECTED_SKILL_NAME}: missing references/ directory`);
+  } else {
+    const actualRefFiles = readdirSync(refsDir, { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name)
+      .sort();
+    const expectedSet = new Set(EXPECTED_KNOW_FIT_REFERENCES);
+    const actualSet = new Set(actualRefFiles);
+    const referencedRefSet = new Set(
+      (knowFitSkill?.referencedAssets ?? []).filter((asset) => asset.startsWith('references/')),
+    );
+
+    for (const fileName of EXPECTED_KNOW_FIT_REFERENCES) {
+      if (!actualSet.has(fileName)) {
+        errors.push(`${EXPECTED_SKILL_NAME}: missing expected reference file references/${fileName}`);
+      }
+      if (knowFitSkill && !referencedRefSet.has(`references/${fileName}`)) {
+        errors.push(`${EXPECTED_SKILL_NAME}: SKILL.md must reference references/${fileName}`);
+      }
+    }
+    for (const fileName of actualRefFiles) {
+      if (!expectedSet.has(fileName)) {
+        errors.push(`${EXPECTED_SKILL_NAME}: unexpected extra reference file references/${fileName}`);
+      }
+    }
   }
 
   const catalogFile = resolve(skillsRoot, 'know-fit', 'references', 'exercise-catalog.md');
